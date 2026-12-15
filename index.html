@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost per Token</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: an operations ledger. One column of numbered planning sheets (customer, model, replica, fleet), a demand chart
+     as the centrepiece, and the day's result printed as an itemised receipt. Cobalt marks what the player controls. */
+  --paper:#f1f2ec; --sheet:#fbfbf8; --ink:#11151a; --muted:#5b636d; --line:#c9ccc3;
+  --act:#1c4ed8; --actsoft:#dbe4fb; --ok:#1c7c45; --warn:#9a6400; --bad:#b4281e;
+  --display:"Bricolage Grotesque","Arial Black",Arial,sans-serif;
+  --body:"Public Sans","Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#101317; --sheet:#181c22; --ink:#eceef0; --muted:#9aa3ad; --line:#333a44;
+  --act:#7fa2ff; --actsoft:#1f2c4d; --ok:#62cf8d; --warn:#eab04a; --bad:#ff7d73; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#101317; --sheet:#181c22; --ink:#eceef0; --muted:#9aa3ad; --line:#333a44;
+  --act:#7fa2ff; --actsoft:#1f2c4d; --ok:#62cf8d; --warn:#eab04a; --bad:#ff7d73; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.42}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 32px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margin:0;letter-spacing:-.5px}
+h1 em{font-style:normal;color:var(--act)}
+h2{font-family:var(--display);font-weight:800;font-size:21px;margin:0;line-height:1.15;text-wrap:balance}
+h3{font-family:var(--mono);font-weight:700;font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:0;color:var(--muted)}
+p{margin:0;max-width:65ch}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-top:3px solid var(--ink);padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.sm{font-size:12.5px;color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-bad{color:var(--bad)}
+button{font-family:var(--body);font-size:14px;font-weight:600;color:var(--ink);background:var(--sheet);border:1.5px solid var(--ink);padding:8px 12px;min-height:42px;cursor:pointer;border-radius:3px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--act);border-color:var(--act);color:#fff}
+:root[data-theme="dark"] button.go{color:#0b1020}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.go{color:#0b1020}}
+button.on{background:var(--ink);color:var(--sheet)}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 0;min-width:88px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px}
+.seg button span{font-weight:400;font-size:12px;opacity:.85}
+.grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lv{text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-height:120px}
+.lv b{font-family:var(--display);font-size:19px}
+.stars{font-size:18px;letter-spacing:2px;color:var(--act)}.stars i{font-style:normal;color:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border:1.5px solid currentColor;border-radius:99px;white-space:nowrap}
+.hw{display:flex;flex-direction:column;gap:6px}
+.hw button{display:flex;justify-content:space-between;gap:10px;text-align:left;align-items:center}
+.hw button span{font-weight:400;font-size:12px}
+.mem{height:18px;background:var(--line);display:flex;overflow:hidden}
+.mem i{display:block;height:100%}.mem .m1{background:var(--ink)}.mem .m2{background:var(--act)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kv div{border-left:3px solid var(--line);padding-left:8px;min-width:0}
+.kv b{display:block;font-family:var(--mono);font-size:19px;line-height:1.2}
+.kv .ok{border-color:var(--ok)}.kv .bad{border-color:var(--bad)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1 1 auto}
+.step{display:inline-flex;align-items:center;gap:4px}
+.step button{min-width:42px;padding:6px}
+.step b{font-family:var(--mono);min-width:30px;text-align:center;font-size:17px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:12px}
+.legend span::before{content:"";display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;background:var(--k)}
+.log{font-family:var(--mono);font-size:12.5px;display:flex;flex-direction:column;gap:3px;min-height:40px}
+.receipt{font-family:var(--mono);font-size:13.5px;background:var(--sheet);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:5px;
+  background-image:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px);background-size:100% 1px;background-repeat:no-repeat;background-position:0 0}
+.receipt .ln{display:flex;justify-content:space-between;gap:12px}
+.receipt .ln span:last-child{text-align:right;white-space:nowrap}
+.receipt hr{border:0;border-top:1px dashed var(--muted);width:100%;margin:3px 0}
+.receipt .tot{font-size:20px;font-weight:700}
+.overlay{position:fixed;inset:0;background:rgba(8,12,18,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.overlay.open{display:flex}
+.dlg{background:var(--sheet);border:2px solid var(--ink);max-width:500px;width:100%;max-height:100%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.opt span{font-weight:400;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Cost per <em>Token</em></h1><button id="menuBtn">Customers</button></header>
+  <main id="app" class="wrap" style="padding:0"></main>
+  <p class="sm">A teaching game. Hardware classes are generic and every number is simplified so the trade-offs are easy to see. Real systems should be measured.</p>
+</div>
+<div class="overlay" id="overlay"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
+<script>
+"use strict";
+/* ================= model (no DOM) ================= */
+const MODELS={s:{name:'Small',p:8,q:62},m:{name:'Medium',p:30,q:78},l:{name:'Large',p:70,q:90}};
+const QUANT={q16:{name:'16-bit',bytes:2,pen:0},q8:{name:'8-bit',bytes:1,pen:1},q4:{name:'4-bit',bytes:.5,pen:4}};
+const CARDS={
+  cpu:{name:'CPU server',mem:256,bw:160,cmp:.8,price:.6,note:'Huge memory, modest bandwidth'},
+  e24:{name:'Entry GPU',mem:24,bw:350,cmp:1.2,price:1.3,note:'Cheap, small memory'},
+  m48:{name:'Mid GPU',mem:48,bw:700,cmp:2.2,price:2.8,note:'The sensible middle'},
+  f80:{name:'Flagship GPU',mem:80,bw:2000,cmp:5,price:6.5,note:'Most compute per card'},
+  n96:{name:'Near-memory accelerator',mem:96,bw:4500,cmp:3.2,price:7.5,note:'Highest bandwidth'}
+};
+const KC=.0004, SPOT=.35, POOL2=.55, ATTAIN=95, SHIFTS=['Night','Morning','Afternoon','Evening'];
+const SCN=[
+ {id:'help',seed:101,name:'Help desk bot',who:'A retailer wants a support chatbot. Answers can be plain. The bill cannot be large.',qmin:55,smin:15,peak:1200,risk:.06,
+  curve:[.08,.06,.05,.05,.06,.1,.2,.4,.7,.9,1,.95,.8,.9,1,.95,.85,.7,.5,.4,.3,.22,.15,.1],def:['m','q16','f80']},
+ {id:'code',seed:202,name:'Code assistant',who:'Developers notice every wrong answer and every pause. Quality and speed both matter.',qmin:84,smin:25,peak:700,risk:.08,
+  curve:[.15,.1,.08,.06,.06,.08,.15,.3,.55,.85,1,.95,.6,.7,.95,1,.9,.7,.5,.45,.5,.45,.35,.25],def:['l','q8','n96']},
+ {id:'batch',seed:303,name:'Overnight documents',who:'A law firm summarises filings while everyone sleeps. Nobody watches the text appear, so speed barely matters.',qmin:75,smin:4,peak:1500,risk:.12,
+  curve:[1,1,1,.95,.9,.7,.3,.12,.1,.1,.1,.1,.1,.1,.1,.1,.1,.12,.15,.2,.4,.7,.9,1],def:['m','q16','f80']},
+ {id:'launch',seed:404,name:'Launch day',who:'A product launches at 14:00. Traffic triples for three hours. Spot capacity is scarce today.',qmin:76,smin:20,peak:2500,risk:.15,
+  curve:[.1,.08,.06,.06,.08,.12,.2,.3,.4,.45,.5,.5,.55,.7,1,.95,.8,.55,.45,.4,.35,.28,.2,.14],def:['m','q16','f80']}
+];
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const forecast=(s,h)=>s.peak*s.curve[h];
+function actual(s){if(!s._act){const r=rng(s.seed);s._act=s.curve.map((c,h)=>s.peak*c*(1+(r()-.5)*.16))}return s._act}
+function derive(cfg,s){
+  const M=MODELS[cfg.model],Q=QUANT[cfg.quant],C=CARDS[cfg.card];
+  const raw=M.p*Q.bytes,modelGB=raw*1.1,kv=.3+.02*M.p,fits=modelGB<=C.mem;
+  const maxB=fits?Math.max(0,Math.min(64,Math.floor((C.mem-modelGB)/kv))):0;
+  const a=raw/C.bw,b=M.p*KC/C.cmp,speed=n=>1/(a+b*Math.max(1,n));
+  const nS=Math.floor((1/s.smin-a)/b+1e-9);
+  return {M,Q,C,raw,modelGB,kv,fits,maxB,a,b,speed,nS,quality:M.q-Q.pen,thr:n=>n*speed(n)};
+}
+function problems(cfg,s){const d=derive(cfg,s),out=[];
+  if(!d.fits)out.push('The model needs '+d.modelGB.toFixed(0)+' GB and this hardware has '+d.C.mem+' GB.');
+  else if(d.maxB<1)out.push('The model fits, but no memory is left for even one stream.');
+  if(d.quality<s.qmin)out.push('Quality '+d.quality+' is under the floor of '+s.qmin+'.');
+  if(d.fits&&d.speed(1)<s.smin)out.push('Even a single stream runs at '+d.speed(1).toFixed(1)+' tok/s. The limit is '+s.smin+'.');
+  return out}
+function hour(d,B,R,D,smin){
+  if(R<=0)return {served:0,ok:0,speed:0,n:0,slow:false};
+  const cap=B/(d.a+d.b*B),x=D/R;let n,served;
+  if(x>=cap){n=B;served=R*cap}else{n=d.a*x/(1-d.b*x);served=D}
+  const speed=1/(d.a+d.b*Math.max(n,1e-9)),slow=speed<smin-1e-9;
+  return {served,ok:slow?0:served,speed,n,slow}}
+function par(s){
+  if(s._par)return s._par;const act=actual(s);let best=null;
+  for(const model in MODELS)for(const quant in QUANT)for(const card in CARDS){
+    const cfg={model,quant,card},d=derive(cfg,s);if(problems(cfg,s).length)continue;
+    const B=Math.min(d.maxB,d.nS);if(B<1)continue;const t=d.thr(B);let cost=0;const fleet=[];
+    for(let k=0;k<4;k++){let pk=0;for(let h=k*6;h<k*6+6;h++)pk=Math.max(pk,act[h]);const R=Math.ceil(pk/t-1e-9);fleet.push(R);cost+=R*d.C.price*6}
+    if(!best||cost<best.cost)best={cost,cfg:{model,quant,card,B},fleet}}
+  return s._par=best}
+const shiftOf=h=>Math.floor(h/6);
+function newRun(s,cfg,plan){return {s,cfg,plan,d:derive(cfg,s),h:0,hours:[],lost:0,lostUntil:0,exOD:0,exSpot:0,log:[],od$:0,spot$:0,events:0,pending:null,done:false}}
+function effSpot(r,h){const k=shiftOf(h);return Math.max(0,r.plan.spot[k]-(h<r.lostUntil?r.lost:0))}
+/* roll events for hour h. Returns an event needing a choice, or null. */
+function rollEvents(r,rand){
+  const h=r.h;if(h%6===0){r.exOD=0;r.exSpot=0}
+  if(h>=r.lostUntil)r.lost=0;
+  if(r.exSpot>0&&rand()<.3){r.log.push({h,k:'bad',t:'The backup spot pool was reclaimed too. '+r.exSpot+' replica'+(r.exSpot>1?'s':'')+' gone.'});r.exSpot=0}
+  const sp=effSpot(r,h);
+  if(sp>0&&r.lost===0&&rand()<r.s.risk){const k=Math.max(1,Math.round(sp*(.4+rand()*.3)));r.events++;return {h,k}}
+  return null}
+function resolve(r,ev,choice){
+  const until=shiftOf(ev.h)*6+6;
+  if(choice==='od'){r.lost=ev.k;r.lostUntil=until;r.exOD+=ev.k;r.log.push({h:ev.h,k:'warn',t:ev.k+' spot reclaimed. Replaced with on-demand until '+until+':00.'})}
+  else if(choice==='pool'){r.lost=ev.k;r.lostUntil=until;r.exSpot+=ev.k;r.log.push({h:ev.h,k:'warn',t:ev.k+' spot reclaimed. Replaced from a backup spot pool.'})}
+  else{r.lost=ev.k;r.lostUntil=ev.h+2;r.log.push({h:ev.h,k:'bad',t:ev.k+' spot reclaimed. Riding it out until '+(ev.h+2)+':00.'})}}
+function stepHour(r){
+  const h=r.h,k=shiftOf(h),p=r.d.C.price,od=r.plan.od[k]+r.exOD,sp=effSpot(r,h),R=od+sp+r.exSpot,D=actual(r.s)[h];
+  const res=hour(r.d,r.cfg.B,R,D,r.s.smin);
+  const c1=od*p,c2=sp*p*SPOT+r.exSpot*p*POOL2;r.od$+=c1;r.spot$+=c2;
+  r.hours.push(Object.assign(res,{D,R,cost:c1+c2,capTok:R*r.d.thr(r.cfg.B)}));
+  r.h++;if(r.h>=24)r.done=true}
+function summary(r){
+  let D=0,ok=0,served=0,cap=0,slowH=0,shortH=[];
+  r.hours.forEach((x,h)=>{D+=x.D;ok+=x.ok;served+=x.served;cap+=x.capTok;if(x.slow)slowH++;else if(x.served<x.D-1e-6)shortH.push(h)});
+  const cost=r.od$+r.spot$,att=ok/D*100,perM=ok>0?cost/(ok*3600)*1e6:Infinity,p=par(r.s);
+  let stars=0;if(att>=ATTAIN){stars=1;if(cost<=p.cost*1.05)stars=2;if(cost<=p.cost*.7)stars=3}
+  return {D,ok,served,cost,att,perM,stars,slowH,shortH,idle:cap>0?(1-served/cap)*100:0,par:p.cost}}
+/*UI*/
+/* ================= interface ================= */
+const $=id=>document.getElementById(id);
+const money=n=>'$'+n.toFixed(2);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+let U={screen:'menu',si:0,cfg:null,plan:null,run:null};
+let SAVE={best:{},stars:{},plans:{}};
+function load(){try{const v=JSON.parse(localStorage.getItem('costpertoken')||'null');if(v&&v.best)SAVE=v}catch(e){}}
+function persist(){try{localStorage.setItem('costpertoken',JSON.stringify(SAVE))}catch(e){}}
+const starStr=n=>'<span class="stars" aria-label="'+n+' of 3 stars">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>';
+const S=()=>SCN[U.si];
+function sizeFleet(){const s=S(),d=derive(U.cfg,s),t=d.thr(U.cfg.B);
+  for(let k=0;k<4;k++){let pk=0;for(let h=k*6;h<k*6+6;h++)pk=Math.max(pk,forecast(s,h));U.plan.od[k]=Math.max(0,Math.ceil(pk/t-1e-9)-U.plan.spot[k])}}
+function clampB(){const s=S(),d=derive(U.cfg,s);if(d.maxB<1){U.cfg.B=1;return}U.cfg.B=Math.max(1,Math.min(U.cfg.B,d.maxB))}
+
+function showMenu(){
+  U.screen='menu';closeDlg();
+  $('app').innerHTML='<div class="sheet"><h2>Serve the traffic. Meet the SLO. Pay as little as you can.</h2><p>Each customer has a quality floor, a speed limit and a 24-hour traffic curve. You choose the model, the quantization, the hardware, the batch size and the fleet for each shift. Then the day runs, and spot capacity may be taken away mid-shift.</p></div>'
+   +'<div class="grid">'+SCN.map((s,i)=>'<button class="lv" data-scn="'+i+'"><h3>Customer '+(i+1)+'</h3><b>'+s.name+'</b><span class="sm">Quality '+s.qmin+'+, '+s.smin+' tok/s+, peak '+fmt(s.peak)+' tok/s</span>'+starStr(SAVE.stars[s.id]||0)
+     +'<span class="sm num">'+(SAVE.best[s.id]!=null?'Best day: '+money(SAVE.best[s.id]):'Not served yet')+'</span></button>').join('')+'</div>';
+}
+function openScn(i){
+  U.si=i;const s=S(),sv=SAVE.plans[s.id];
+  if(sv){U.cfg=Object.assign({},sv.cfg);U.plan={od:sv.plan.od.slice(),spot:sv.plan.spot.slice()}}
+  else{U.cfg={model:s.def[0],quant:s.def[1],card:s.def[2],B:1};const d=derive(U.cfg,s);U.cfg.B=Math.max(1,Math.min(d.maxB,d.nS));U.plan={od:[0,0,0,0],spot:[0,0,0,0]};sizeFleet()}
+  showPlan();
+  if(!sv)openDlg('<h3>Customer '+(i+1)+'</h3><h2>'+s.name+'</h2><p>'+s.who+'</p><p>A working deployment is already filled in. It meets the forecast and it is expensive. Run the day once to see the bill, then come back and cut it.</p><p class="sm">A request counts as served when quality, stream speed and capacity are all inside the limits. You need '+ATTAIN+'% of the day\'s tokens served.</p><button class="go" data-act="close">Open the plan</button>');
+}
+function chart(run){
+  const s=S(),d=derive(U.cfg,s),t=d.fits?d.thr(U.cfg.B):0,W=480,H=170,L=34,T=8,Bm=20,pw=(W-L-4)/24,ph=H-T-Bm;
+  let mx=s.peak*1.12;for(let k=0;k<4;k++)mx=Math.max(mx,(U.plan.od[k]+U.plan.spot[k])*t*1.05);
+  if(run)run.hours.forEach(x=>mx=Math.max(mx,x.capTok*1.05));
+  const y=v=>T+ph-v/mx*ph,x=h=>L+h*pw;let g='';
+  for(const v of [0,.5,1]){g+='<line x1="'+L+'" x2="'+W+'" y1="'+y(mx*v)+'" y2="'+y(mx*v)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-4)+'" y="'+(y(mx*v)+3)+'" text-anchor="end">'+fmt(mx*v)+'</text>'}
+  for(let h=0;h<24;h++){
+    const hr=run&&run.hours[h],D=hr?hr.D:forecast(s,h);let col='var(--actsoft)';
+    if(hr)col=hr.slow?'var(--bad)':hr.ok>=hr.D-1e-6?'var(--ok)':hr.ok>=hr.D*.9?'var(--warn)':'var(--bad)';
+    g+='<rect x="'+(x(h)+1.5)+'" y="'+y(D)+'" width="'+(pw-3)+'" height="'+(T+ph-y(D))+'" fill="'+col+'"/>';
+    if(h%6===0)g+='<text x="'+x(h)+'" y="'+(H-6)+'">'+String(h).padStart(2,'0')+':00</text>'}
+  const stepPath=f=>{let p='';for(let h=0;h<24;h++){const v=f(h);p+=(h?'L':'M')+x(h)+' '+y(v)+'L'+x(h+1)+' '+y(v)}return p};
+  if(run){g+='<path d="'+stepPath(h=>run.hours[h]?run.hours[h].capTok:(U.plan.od[shiftOf(h)]+U.plan.spot[shiftOf(h)])*t)+'" fill="none" stroke="var(--ink)" stroke-width="2"/>';
+    if(!run.done)g+='<line x1="'+x(run.h)+'" x2="'+x(run.h)+'" y1="'+T+'" y2="'+(T+ph)+'" stroke="var(--act)" stroke-width="2"/>'}
+  else{g+='<path d="'+stepPath(h=>(U.plan.od[shiftOf(h)]+U.plan.spot[shiftOf(h)])*t)+'" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/>'
+     +'<path d="'+stepPath(h=>U.plan.od[shiftOf(h)]*t)+'" fill="none" stroke="var(--ink)" stroke-width="2"/>'}
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Demand and capacity over 24 hours">'+g+'</svg>';
+}
+function showPlan(){
+  U.screen='plan';closeDlg();const s=S(),c=U.cfg,d=derive(c,s),pr=problems(c,s),p=par(s);
+  const seg=(key,obj,lab)=>'<div class="seg">'+Object.keys(obj).map(k=>'<button data-set="'+key+':'+k+'" class="'+(c[key]===k?'on':'')+'" aria-pressed="'+(c[key]===k)+'">'+obj[k].name+'<span>'+lab(obj[k])+'</span></button>').join('')+'</div>';
+  const sp=d.fits&&d.maxB>=1?d.speed(c.B):0,spOk=sp>=s.smin,t=d.fits?d.thr(c.B):0,perM=t>0?d.C.price/(t*3600)*1e6:0;
+  const memUsed=d.modelGB+c.B*d.kv;
+  let fleet='';let planCost=0;
+  for(let k=0;k<4;k++){planCost+=6*d.C.price*(U.plan.od[k]+U.plan.spot[k]*SPOT);
+    const stp=(kind)=>'<span class="step"><button data-step="'+kind+':'+k+':-1" aria-label="Fewer '+kind+' replicas, '+SHIFTS[k]+'" '+(U.plan[kind][k]<=0?'disabled':'')+'>−</button><b>'+U.plan[kind][k]+'</b><button data-step="'+kind+':'+k+':1" aria-label="More '+kind+' replicas, '+SHIFTS[k]+'">+</button></span>';
+    fleet+='<tr><td><b>'+SHIFTS[k]+'</b><br><span class="sm num">'+String(k*6).padStart(2,'0')+':00 to '+(k*6+6)+':00</span></td><td>'+stp('od')+'</td><td>'+stp('spot')+'</td></tr>'}
+  $('app').innerHTML=
+   '<div class="sheet"><h3>Customer '+(U.si+1)+'</h3><h2>'+s.name+'</h2><p>'+s.who+'</p><div class="chips"><span class="chip '+(d.quality>=s.qmin?'c-ok':'c-bad')+'">quality '+d.quality+' / floor '+s.qmin+'</span><span class="chip '+(spOk?'c-ok':'c-bad')+'">'+(sp?sp.toFixed(1):'0')+' tok/s / limit '+s.smin+'</span><span class="chip">'+ATTAIN+'% of tokens served</span><span class="chip">spot risk '+Math.round(s.risk*100)+'% per hour</span></div></div>'
+  +'<div class="sheet"><h3>1. Model</h3>'+seg('model',MODELS,m=>m.p+'B params, quality '+m.q)
+   +'<h3>2. Quantization</h3>'+seg('quant',QUANT,q=>(q.bytes*8)+' bits per weight, quality −'+q.pen)
+   +'<p class="sm">Fewer bits per weight means a smaller model in memory. Less data to move per token means faster streams. It costs some quality.</p></div>'
+  +'<div class="sheet"><h3>3. Hardware</h3><div class="hw">'+Object.keys(CARDS).map(k=>{const C=CARDS[k],dd=derive({model:c.model,quant:c.quant,card:k},s);
+     return '<button data-set="card:'+k+'" class="'+(c.card===k?'on':'')+'" aria-pressed="'+(c.card===k)+'"><div><b>'+C.name+'</b><br><span>'+C.mem+' GB. '+C.note+'. '+(dd.fits?'':'Model does not fit.')+'</span></div><span class="num">$'+C.price.toFixed(2)+'/h</span></button>'}).join('')+'</div></div>'
+  +'<div class="sheet"><h3>4. One replica</h3>'
+   +(d.fits?'<div class="mem" role="img" aria-label="Memory use"><i class="m1" style="width:'+Math.min(100,d.modelGB/d.C.mem*100)+'%"></i><i class="m2" style="width:'+Math.min(100,c.B*d.kv/d.C.mem*100)+'%"></i></div><p class="sm num">'+d.modelGB.toFixed(0)+' GB model + '+c.B+' × '+d.kv.toFixed(1)+' GB cache = '+memUsed.toFixed(0)+' of '+d.C.mem+' GB</p>'
+    +'<div class="row"><span>Batch: streams per replica</span><span class="step"><button data-b="-1" aria-label="Lower batch" '+(c.B<=1?'disabled':'')+'>−</button><b>'+c.B+'</b><button data-b="1" aria-label="Raise batch" '+(c.B>=d.maxB?'disabled':'')+'>+</button></span><button data-b="best" '+(d.nS<1?'disabled':'')+'>Largest batch inside the limit</button></div>'
+    +'<div class="kv"><div class="'+(spOk?'ok':'bad')+'"><span class="sm">Speed at full batch</span><b>'+sp.toFixed(1)+'</b><span class="sm">tok/s, limit '+s.smin+'</span></div><div><span class="sm">Replica throughput</span><b>'+fmt(t)+'</b><span class="sm">tok/s</span></div><div><span class="sm">On-demand, fully used</span><b>'+money(perM)+'</b><span class="sm">per 1M tokens</span></div><div><span class="sm">Spot, fully used</span><b>'+money(perM*SPOT)+'</b><span class="sm">per 1M tokens</span></div></div>'
+    +'<p class="sm">More streams share the same memory bandwidth, so each one slows down. Memory left after the model caps the batch.</p>':'')
+   +(pr.length?'<p class="c-bad"><b>'+pr.join(' ')+'</b></p>':'')+'</div>'
+  +'<div class="sheet"><h3>5. Fleet per shift</h3>'+chart(null)
+   +'<div class="legend sm"><span style="--k:var(--actsoft)">forecast demand, tok/s</span><span style="--k:var(--ink)">on-demand capacity</span><span style="--k:var(--muted)">with spot (dashed)</span></div>'
+   +'<table><thead><tr><th>Shift</th><th>On-demand</th><th>Spot, 35% price</th></tr></thead><tbody>'+fleet+'</tbody></table>'
+   +'<div class="row"><button data-act="size" '+(pr.length?'disabled':'')+'>Size on-demand to the forecast</button><span class="sm grow">Real demand can run up to 8% over or under the forecast.</span></div>'
+   +'<div class="row"><span>Planned bill</span><b class="num" style="font-size:20px">'+money(planCost)+'</b><span class="sm grow">Best on-demand-only plan: <b class="num">'+money(p.cost)+'</b>. ★★ at '+money(p.cost*1.05)+' or less, ★★★ at '+money(p.cost*.7)+' or less.</span></div></div>'
+  +'<button class="go" data-act="run" '+(pr.length?'disabled':'')+'>Run the day</button>';
+}
+let timer=null;
+function startRun(){
+  const s=S();SAVE.plans[s.id]={cfg:U.cfg,plan:U.plan};persist();
+  U.run=newRun(s,Object.assign({},U.cfg),{od:U.plan.od.slice(),spot:U.plan.spot.slice()});U.screen='run';
+  $('app').innerHTML='<div class="sheet"><h3>Running</h3><h2 id="rT"></h2><div id="rC"></div><div class="legend sm"><span style="--k:var(--ok)">served</span><span style="--k:var(--warn)">partly short</span><span style="--k:var(--bad)">short or too slow</span><span style="--k:var(--ink)">capacity</span></div>'
+   +'<div class="kv"><div><span class="sm">Bill so far</span><b id="rB">$0.00</b></div><div><span class="sm">Tokens served in limits</span><b id="rA">-</b></div><div><span class="sm">Replicas now</span><b id="rR">-</b></div><div><span class="sm">Stream speed now</span><b id="rS">-</b></div></div><div class="log" id="rL" aria-live="polite"></div></div>';
+  drawRun();loop();
+}
+function drawRun(){const r=U.run;if(!r)return;const last=r.hours[r.hours.length-1];let D=0,ok=0;r.hours.forEach(x=>{D+=x.D;ok+=x.ok});
+  $('rT').textContent=r.done?'Day complete':String(r.h).padStart(2,'0')+':00, '+SHIFTS[shiftOf(Math.min(23,r.h))].toLowerCase()+' shift';
+  $('rC').innerHTML=chart(r);$('rB').textContent=money(r.od$+r.spot$);$('rA').textContent=D?(ok/D*100).toFixed(1)+'%':'-';
+  $('rR').textContent=last?last.R:'-';$('rS').textContent=last&&last.R?last.speed.toFixed(1)+' tok/s':'-';
+  $('rL').innerHTML=r.log.slice(-4).map(l=>'<span class="c-'+l.k+'">'+String(l.h).padStart(2,'0')+':00 '+l.t+'</span>').join('')||'<span class="sm">No incidents yet.</span>'}
+function loop(){
+  clearTimeout(timer);const r=U.run;if(!r||U.screen!=='run')return;
+  if(r.done){drawRun();timer=setTimeout(report,500);return}
+  const ev=rollEvents(r,Math.random);
+  if(ev){r.pending=ev;drawRun();eventDlg(ev);return}
+  stepHour(r);drawRun();timer=setTimeout(loop,420);
+}
+function eventDlg(ev){
+  const r=U.run,p=r.d.C.price,until=shiftOf(ev.h)*6+6,hrs=until-ev.h,sp=effSpot(r,ev.h),D=actual(r.s)[ev.h];
+  const left=(r.plan.od[shiftOf(ev.h)]+r.exOD+sp-ev.k+r.exSpot)*r.d.thr(r.cfg.B);
+  openDlg('<h3 class="c-bad">Interruption notice, '+String(ev.h).padStart(2,'0')+':00</h3><h2>'+ev.k+' of your '+sp+' spot replica'+(sp>1?'s are':' is')+' being reclaimed.</h2>'
+   +'<p>Without them you can serve about <b class="num">'+fmt(left)+'</b> tok/s. Demand this hour is near <b class="num">'+fmt(forecast(r.s,ev.h))+'</b>.</p>'
+   +'<button class="opt go" data-ev="od"><b>Replace with on-demand</b><span>Safe. Full price until '+until+':00, about '+money(ev.k*p*hrs)+'.</span></button>'
+   +'<button class="opt" data-ev="pool"><b>Replace from a backup spot pool</b><span>55% of on-demand, about '+money(ev.k*p*POOL2*hrs)+'. Each hour it has a 30% chance of being reclaimed as well.</span></button>'
+   +'<button class="opt" data-ev="wait"><b>Ride it out</b><span>Free. The lost replicas come back in 2 hours. Anything over capacity goes unserved.</span></button>');
+}
+function report(){
+  const r=U.run,s=r.s,m=summary(r),d=r.d,c=r.cfg;U.screen='report';
+  const prev=SAVE.best[s.id],pb=m.att>=ATTAIN&&(prev==null||m.cost<prev);
+  if(pb)SAVE.best[s.id]=+m.cost.toFixed(2);if(m.stars>(SAVE.stars[s.id]||0))SAVE.stars[s.id]=m.stars;persist();
+  let tip;
+  if(m.att<ATTAIN){tip=m.slowH?'In '+m.slowH+' hour'+(m.slowH>1?'s':'')+' the replicas were full and streams fell under '+s.smin+' tok/s, so none of those tokens counted. Lower the batch until speed at full batch clears the limit.'
+      :'Capacity ran short at '+m.shortH.slice(0,4).map(h=>String(h).padStart(2,'0')+':00').join(', ')+(m.shortH.length>4?' and more':'')+'. Add replicas in those shifts, and leave headroom above the forecast.'}
+  else if(m.stars<2)tip=m.idle>45?'On average '+m.idle.toFixed(0)+'% of the capacity you paid for sat idle. Trim the quiet shifts.':'The SLO held, but this mix costs more than it needs to. Compare "per 1M tokens, fully used" across models, quantization and hardware. The cheapest replica that passes the limits is usually the answer.';
+  else if(m.stars<3)tip='This is about as far as on-demand goes. Spot costs 35% of the price. Move the capacity you could afford to lose for an hour or two onto spot, and keep an on-demand floor under it.';
+  else tip='Lean plan, SLO held. Run it again: interruptions are random, so the same plan can cost more on a bad day.';
+  $('app').innerHTML='<div class="sheet"><h3>Day report</h3><h2>'+(m.stars?['','The SLO held.','The SLO held at a fair price.','The SLO held, and the bill is lean.'][m.stars]:'The SLO was missed.')+'</h2>'+starStr(m.stars)+(pb?'<p class="c-ok"><b>New best day for this customer.</b></p>':'')+chart(r)+'</div>'
+   +'<div class="receipt"><div class="ln"><span>'+s.name.toUpperCase()+'</span><span>24 H</span></div><div class="ln"><span>'+d.M.name+' '+d.M.p+'B, '+d.Q.name+'</span><span>batch '+c.B+'</span></div><div class="ln"><span>'+d.C.name+'</span><span>$'+d.C.price.toFixed(2)+'/h</span></div><hr>'
+   +'<div class="ln"><span>On-demand hours</span><span>'+money(r.od$)+'</span></div><div class="ln"><span>Spot hours</span><span>'+money(r.spot$)+'</span></div><div class="ln"><span>Interruptions</span><span>'+r.events+'</span></div><hr>'
+   +'<div class="ln tot"><span>TOTAL</span><span>'+money(m.cost)+'</span></div><div class="ln"><span>Best on-demand-only plan</span><span>'+money(m.par)+'</span></div><hr>'
+   +'<div class="ln"><span>Tokens served in limits</span><span class="'+(m.att>=ATTAIN?'c-ok':'c-bad')+'">'+m.att.toFixed(1)+'% (need '+ATTAIN+')</span></div><div class="ln"><span>Cost per 1M tokens</span><span>'+(isFinite(m.perM)?money(m.perM):'n/a')+'</span></div><div class="ln"><span>Paid capacity left idle</span><span>'+m.idle.toFixed(0)+'%</span></div><div class="ln"><span>Quality</span><span>'+d.quality+' (floor '+s.qmin+')</span></div></div>'
+   +'<div class="sheet"><p>'+tip+'</p>'+(r.log.length?'<div class="log">'+r.log.map(l=>'<span class="c-'+l.k+'">'+String(l.h).padStart(2,'0')+':00 '+l.t+'</span>').join('')+'</div>':'')+'</div>'
+   +'<div class="row"><button class="go grow" data-act="plan">Back to the plan</button><button data-act="rerun">Run again</button><button data-act="copy">Copy result</button></div>';
+  window.scrollTo(0,0);
+}
+function openDlg(h){$('dlg').innerHTML=h;$('overlay').classList.add('open');const b=$('dlg').querySelector('button');if(b)b.focus()}
+function closeDlg(){$('overlay').classList.remove('open')}
+function onTap(e){
+  const el=e.target.closest('[data-scn],[data-set],[data-step],[data-b],[data-act],[data-ev]');if(!el||el.disabled)return;const d=el.dataset;
+  if(d.scn!=null){openScn(+d.scn);return}
+  if(d.set){const [k,v]=d.set.split(':');U.cfg[k]=v;clampB();keepScroll(showPlan);return}
+  if(d.step){const [kind,k,dv]=d.step.split(':');U.plan[kind][+k]=Math.max(0,Math.min(60,U.plan[kind][+k]+ +dv));keepScroll(showPlan);return}
+  if(d.b){const dd=derive(U.cfg,S());if(d.b==='best')U.cfg.B=Math.max(1,Math.min(dd.maxB,dd.nS));else U.cfg.B+= +d.b;clampB();keepScroll(showPlan);return}
+  if(d.ev){const r=U.run;resolve(r,r.pending,d.ev);r.pending=null;closeDlg();stepHour(r);drawRun();timer=setTimeout(loop,420);return}
+  switch(d.act){
+    case 'close':closeDlg();break;
+    case 'size':sizeFleet();keepScroll(showPlan);break;
+    case 'run':case 'rerun':startRun();window.scrollTo(0,0);break;
+    case 'plan':showPlan();window.scrollTo(0,0);break;
+    case 'copy':{const m=summary(U.run),t='Cost per Token, '+S().name+': '+money(m.cost)+' for the day, '+m.att.toFixed(1)+'% served in limits, '+m.stars+' of 3 stars.';
+      try{navigator.clipboard.writeText(t).then(()=>{el.textContent='Copied'},()=>{el.textContent='Copy blocked here'})}catch(x){el.textContent='Copy blocked here'}break}
+  }
+}
+function keepScroll(fn){const y=window.scrollY;fn();window.scrollTo(0,y)}
+function start(data){
+  load();document.addEventListener('click',onTap);
+  $('menuBtn').addEventListener('click',e=>{e.stopPropagation();clearTimeout(timer);U.run=null;showMenu()});
+  if(data&&typeof data.si==='number'&&data.screen&&data.screen!=='menu'&&SCN[data.si])openScn(data.si);else showMenu();
+}
+if(typeof document!=='undefined'){
+  const hot=window.claude&&window.claude.hot;
+  if(hot&&hot.snapshot)hot.snapshot(()=>({screen:U.screen,si:U.si}));
+  if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+}
+</script>
+</body>
+</html>
